@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Музейная База Данных</title>
+    <link rel="stylesheet" href="style.css"> <!-- Если используете внешний CSS -->
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { min-width: 250px; background: #2c3e50; color: #ecf0f1; display: flex; flex-direction: column; }
+        .sidebar h2 { text-align: center; margin-bottom: 30px; }
+        .nav-btn { background: none; border: none; color: #bdc3c7; padding: 15px 20px; text-align: left; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        .nav-btn:hover, .nav-btn.active { background: #34495e; color: #fff; border-left: 4px solid #3498db; }
+        .content { flex-grow: 1; padding: 30px; overflow-y: auto; background: #f9f9f9; }
+        .module-section { display: none; }
+        .module-section.active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>Музейная БД</h2>
+        <button class="nav-btn active" data-target="module-funds">Фонды</button>
+        <button class="nav-btn" data-target="module-exhibitions">Выставки</button>
+        <button class="nav-btn" data-target="module-movements">Перемещения</button>
+        <button class="nav-btn" data-target="module-authors">Авторы</button>
+        <button class="nav-btn" data-target="module-reports">Отчеты</button>
+        <button class="nav-btn" data-target="module-admin">Администрирование</button>
+        <div style="margin-top: auto; padding: 15px;">
+            <p id="user-info" style="font-size: 14px; margin-bottom: 10px; color: #bdc3c7;">Не авторизован</p>
+            <button id="btn-show-login" class="btn-primary" style="width: 100%;">Войти</button>
+            <button id="btn-logout" class="btn-primary" style="width: 100%; display: none; background-color: #e74c3c;">Выйти</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <!-- Модуль Фонды -->
+        <div id="module-funds" class="module-section active">
+            <h1>Учетные фонды</h1>
+            
+            <!-- Сложный фильтр -->
+            <div class="filter-panel" style="background: #fff; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                <form id="filter-form" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <input type="text" name="inv_num" placeholder="Инв. номер (маска)" style="flex:1; padding: 8px;">
+                    <input type="text" name="author" placeholder="Автор" style="flex:1; padding: 8px;">
+                    <input type="text" name="title" placeholder="Наименование" style="flex:2; padding: 8px;">
+                    <input type="text" name="material" placeholder="Материал/Техника" style="flex:1; padding: 8px;">
+                    <select name="loc_type" style="padding: 8px;">
+                        <option value="">Все локации</option>
+                        <option value="hall">Экспозиция (Зал)</option>
+                        <option value="storage">Хранилище</option>
+                        <option value="restoration">Реставрация</option>
+                    </select>
+                    <button type="submit" class="btn-primary">Найти</button>
+                </form>
+            </div>
+
+            <div id="exhibits-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px;">
+                <!-- Сюда JS загрузит карточки экспонатов -->
+            </div>
+        </div>
+
+        <!-- Модальное окно карточки экспоната -->
+        <div id="exhibit-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-modal">&times;</span>
+                <h2 id="modal-title">Карточка экспоната</h2>
+                <div class="tabs">
+                    <button class="tab-link active" data-tab="tab-main">Основное</button>
+                    <button class="tab-link" data-tab="tab-history">История перемещений</button>
+                    <button class="tab-link" data-tab="tab-restoration">Реставрация</button>
+                </div>
+                <div id="tab-main" class="tab-content active">
+                    <div id="modal-details" style="margin-bottom: 20px;"></div>
+                    <button id="btn-export-pdf" class="btn-primary" style="background:#e74c3c;">Экспорт в PDF</button>
+                    <button id="btn-move" class="btn-primary" style="background:#f39c12;">Переместить</button>
+                    <button id="btn-restoration" class="btn-primary" style="background:#2980b9;">На реставрацию</button>
+                    <button id="btn-decommission" class="btn-primary" style="background:#7f8c8d;">Списать</button>
+                    <button id="btn-restore" class="btn-primary" style="background:#27ae60; display:none;">Восстановить</button>
+                </div>
+                <div id="tab-history" class="tab-content">
+                    <table id="history-table" style="width: 100%; border-collapse: collapse;">
+                        <thead><tr><th>Дата</th><th>Откуда</th><th>Куда</th><th>Причина</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div id="tab-restoration" class="tab-content"><p>Журнал реставрации пуст.</p></div>
+            </div>
+        </div>
+
+        <!-- Заглушки для остальных модулей -->
+        <div id="module-exhibitions" class="module-section">
+            <h1>Выставки</h1>
+            <p>Управление временными и постоянными экспозициями.</p>
+            <div id="exhibitions-container" class="grid-container" style="margin-top: 20px;"></div>
+        </div>
+        <div id="module-movements" class="module-section">
+            <h1>Журнал перемещений</h1>
+            <p>История движения предметов по всем фондам.</p>
+            <table class="data-table" id="all-movements-table">
+                <thead><tr><th>Дата</th><th>Экспонат</th><th>Откуда</th><th>Куда</th><th>Причина</th><th>Ответственный</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div id="module-authors" class="module-section">
+            <h1>Справочник авторов</h1>
+            <p>Художники, скульпторы, производители и культуры.</p>
+            <div id="authors-container" class="grid-container" style="margin-top: 20px;"></div>
+        </div>
+        <div id="module-reports" class="module-section">
+            <h1>Отчеты: Инвентаризация коллекций</h1>
+            <p>Сводная статистика по коллекциям.</p>
+            <table class="data-table" id="reports-table">
+                <thead><tr><th>Коллекция</th><th>Описание</th><th>Количество предметов</th><th>Куратор</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div id="module-admin" class="module-section">
+            <h1>Панель администратора</h1>
+            <p style="color: red;">Доступно только для роли admin_db</p>
+            <button onclick="alert('Запуск pg_dump...')">Резервное копирование (pg_dump)</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно входа -->
+    <div id="login-modal" class="modal">
+        <div class="modal-content" style="max-width: 400px;">
+            <span class="close-login-modal close-modal">&times;</span>
+            <h2>Авторизация</h2>
+            <form id="login-form" style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+                <input type="text" name="login" placeholder="Логин (ivanov_curator)" required style="padding: 10px;">
+                <input type="password" name="password" placeholder="Пароль (hash)" required style="padding: 10px;">
+                <button type="submit" class="btn-primary">Войти</button>
+                <p id="login-error" style="color: red; display: none;"></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
